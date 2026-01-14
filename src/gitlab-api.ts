@@ -36,6 +36,13 @@ export interface GitLabProject {
   path_with_namespace: string;
 }
 
+export interface GitLabUser {
+  id: number;
+  username: string;
+  name: string;
+  avatar_url: string;
+}
+
 class GitLabAPI {
   private instanceUrl: string;
   private apiKey: string;
@@ -119,6 +126,27 @@ class GitLabAPI {
     return this.fetchAllPages<GitLabSnippet>("/snippets");
   }
 
+  async getCurrentUser(): Promise<GitLabUser> {
+    const cacheKey = `user-${this.instanceUrl}`;
+
+    const cached = await this.cache.get(cacheKey);
+    if (cached) {
+      try {
+        return JSON.parse(cached) as GitLabUser;
+      } catch {
+        await this.cache.remove(cacheKey);
+      }
+    }
+
+    const { data } = await this.fetchAPI<GitLabUser>("/user");
+    const user = data[0];
+
+    // Cache user indefinitely
+    await this.cache.set(cacheKey, JSON.stringify(user));
+
+    return user;
+  }
+
   async getProjects(): Promise<GitLabProject[]> {
     if (this.projectIds && this.projectIds.length > 0) {
       // Fetch only specified projects
@@ -130,7 +158,7 @@ class GitLabAPI {
           );
           projects.push(...data);
         } catch (error) {
-          console.error(`Failed to fetch project ${id}:`, error);
+          console.warn(`Failed to fetch project ${id}:`, error);
         }
       }
       return projects;
@@ -146,10 +174,14 @@ class GitLabAPI {
         `/projects/${projectId}/snippets`
       );
     } catch (error) {
-      console.error(
-        `Failed to fetch snippets for project ${projectId}:`,
-        error
-      );
+      // Ignoriere 403 Fehler leise - das bedeutet einfach keine Berechtigung für dieses Projekt
+      const is403 = error instanceof Error && error.message.includes("403");
+      if (!is403) {
+        console.warn(
+          `Failed to fetch snippets for project ${projectId}:`,
+          error
+        );
+      }
       return [];
     }
   }
@@ -160,9 +192,14 @@ class GitLabAPI {
     }`;
 
     if (!forceRefresh) {
-      const cached = await this.cache.get<GitLabSnippet[]>(cacheKey);
+      const cached = await this.cache.get(cacheKey);
       if (cached) {
-        return cached;
+        try {
+          return JSON.parse(cached) as GitLabSnippet[];
+        } catch {
+          // Cache ist korrupt, neu laden
+          await this.cache.remove(cacheKey);
+        }
       }
     }
 
@@ -177,10 +214,28 @@ class GitLabAPI {
     const projectSnippetsArrays = await Promise.all(projectSnippetsPromises);
 
     const allProjectSnippets = projectSnippetsArrays.flat();
-    const allSnippets = [...userSnippets, ...allProjectSnippets];
 
-    // Cache the results
-    await this.cache.set(cacheKey, allSnippets, { ttl: this.CACHE_TTL });
+    // Merge und dedupliziere Snippets (user snippets können auch in project snippets auftauchen)
+    const snippetMap = new Map<string, GitLabSnippet>();
+
+    // Erst user snippets hinzufügen
+    for (const snippet of userSnippets) {
+      const key = `${snippet.project_id || "user"}-${snippet.id}`;
+      snippetMap.set(key, snippet);
+    }
+
+    // Dann project snippets, überschreiben aber keine user snippets
+    for (const snippet of allProjectSnippets) {
+      const key = `${snippet.project_id || "user"}-${snippet.id}`;
+      if (!snippetMap.has(key)) {
+        snippetMap.set(key, snippet);
+      }
+    }
+
+    const allSnippets = Array.from(snippetMap.values());
+
+    // Cache the results as JSON string
+    await this.cache.set(cacheKey, JSON.stringify(allSnippets));
 
     return allSnippets;
   }
