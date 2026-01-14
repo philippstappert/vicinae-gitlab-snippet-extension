@@ -1,6 +1,7 @@
 import {
 	Action,
 	ActionPanel,
+	Detail,
 	Icon,
 	List,
 	Toast,
@@ -78,7 +79,6 @@ export default function SearchSnippets() {
 	return (
 		<List
 			isLoading={isLoading}
-			isShowingDetail
 			searchBarPlaceholder="Search snippets by title, filename, or description..."
 			onSearchTextChange={setSearchText}
 			throttle
@@ -174,64 +174,127 @@ function SnippetItem({
 								icon: Icon.Person,
 								tooltip: "My Snippet",
 							},
+							{
+								text: snippet.author.name,
+							},
 						]
-					: undefined
+					: [
+							{
+								text: snippet.author.name,
+							},
+						]
 			}
-			detail={
-				<List.Item.Detail
-					markdown={snippet.description || "*No description*"}
-					metadata={
-						<List.Item.Detail.Metadata>
-							<List.Item.Detail.Metadata.Label
-								title="Title"
-								text={snippet.title}
+			actions={
+				<ActionPanel>
+					<Action.Push
+						title="Show Details"
+						icon={Icon.Eye}
+						target={<SnippetDetail snippet={snippet} onRefresh={onRefresh} />}
+					/>
+					<Action.OpenInBrowser title="Open in GitLab" url={snippet.web_url} />
+					<Action.OpenInBrowser
+						title="View Raw"
+						url={snippet.raw_url}
+						shortcut={{ modifiers: ["cmd"], key: "o" }}
+					/>
+					<Action.CopyToClipboard
+						title="Copy URL"
+						content={snippet.web_url}
+						shortcut={{ modifiers: ["cmd"], key: "c" }}
+					/>
+					<Action.CopyToClipboard
+						title="Copy Raw URL"
+						content={snippet.raw_url}
+						shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
+					/>
+					<Action
+						title="Refresh Snippets"
+						icon={Icon.ArrowClockwise}
+						onAction={onRefresh}
+						shortcut={{ modifiers: ["cmd"], key: "r" }}
+					/>
+				</ActionPanel>
+			}
+		/>
+	);
+}
+
+function SnippetDetail({
+	snippet,
+	onRefresh,
+}: {
+	snippet: GitLabSnippet;
+	onRefresh: () => void;
+}) {
+	const formatDate = (dateString: string) => {
+		const date = new Date(dateString);
+		return date.toLocaleDateString("de-DE", {
+			year: "numeric",
+			month: "short",
+			day: "numeric",
+		});
+	};
+
+	const visibilityIcon =
+		snippet.visibility === "public"
+			? Icon.Globe
+			: snippet.visibility === "internal"
+				? Icon.Building
+				: Icon.Lock;
+
+	return (
+		<Detail
+			markdown={snippet.description || "*No description*"}
+			metadata={
+				<Detail.Metadata>
+					<Detail.Metadata.Label
+						title="Title"
+						text={snippet.title}
+					/>
+					<Detail.Metadata.Label
+						title="Filename"
+						text={snippet.file_name}
+					/>
+					<Detail.Metadata.Label
+						title="Visibility"
+						text={snippet.visibility}
+						icon={visibilityIcon}
+					/>
+					<Detail.Metadata.Separator />
+					<Detail.Metadata.Label
+						title="Author"
+						text={snippet.author.name}
+						icon={Icon.Person}
+					/>
+					<Detail.Metadata.Label
+						title="Username"
+						text={`@${snippet.author.username}`}
+					/>
+					<Detail.Metadata.Separator />
+					<Detail.Metadata.Label
+						title="Created"
+						text={formatDate(snippet.created_at)}
+					/>
+					<Detail.Metadata.Label
+						title="Updated"
+						text={formatDate(snippet.updated_at)}
+					/>
+					{snippet.project_id && (
+						<>
+							<Detail.Metadata.Separator />
+							<Detail.Metadata.Label
+								title="Project ID"
+								text={String(snippet.project_id)}
 							/>
-							<List.Item.Detail.Metadata.Label
-								title="Filename"
-								text={snippet.file_name}
-							/>
-							<List.Item.Detail.Metadata.Label
-								title="Visibility"
-								text={snippet.visibility}
-								icon={visibilityIcon}
-							/>
-							<List.Item.Detail.Metadata.Separator />
-							<List.Item.Detail.Metadata.Label
-								title="Author"
-								text={snippet.author.name}
-								icon={Icon.Person}
-							/>
-							<List.Item.Detail.Metadata.Label
-								title="Username"
-								text={`@${snippet.author.username}`}
-							/>
-							<List.Item.Detail.Metadata.Separator />
-							<List.Item.Detail.Metadata.Label
-								title="Created"
-								text={formatDate(snippet.created_at)}
-							/>
-							<List.Item.Detail.Metadata.Label
-								title="Updated"
-								text={formatDate(snippet.updated_at)}
-							/>
-							{snippet.project_id && (
-								<>
-									<List.Item.Detail.Metadata.Separator />
-									<List.Item.Detail.Metadata.Label
-										title="Project ID"
-										text={String(snippet.project_id)}
-									/>
-								</>
-							)}
-							<List.Item.Detail.Metadata.Separator />
-							<List.Item.Detail.Metadata.Link
-								title="View in GitLab"
-								target={snippet.web_url}
-								text="Open"
-							/>
-						</List.Item.Detail.Metadata>
-					}
-				/>
+						</>
+					)}
+					<Detail.Metadata.Separator />
+					<Detail.Metadata.Link
+						title="View in GitLab"
+						target={snippet.web_url}
+						text="Open"
+					/>
+				</Detail.Metadata>
 			}
 			actions={
 				<ActionPanel>
