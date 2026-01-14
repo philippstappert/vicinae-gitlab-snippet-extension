@@ -12,7 +12,7 @@
   "commands": [
     {
       "name": "search-snippet",
-      "title": "Search Snippet",
+      "title": "Search",
       "subtitle": "GitLab",
       "description": "Search for snippets in the configured projects",
       "mode": "view"
