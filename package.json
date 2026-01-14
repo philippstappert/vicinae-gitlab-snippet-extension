@@ -1,0 +1,59 @@
+{
+  "$schema": "https://raw.githubusercontent.com/vicinaehq/vicinae/refs/heads/main/extra/schemas/extension.json",
+  "name": "gitlab-snippets",
+  "title": "GitLab Snippets",
+  "description": "Search for Snippets in GitLab Projects",
+  "categories": [],
+  "license": "MIT",
+  "author": "philippstappert",
+  "contributors": [],
+  "pastContributors": [],
+  "icon": "extension_icon.png",
+  "commands": [
+    {
+      "name": "search-snippet",
+      "title": "Search Snippet",
+      "subtitle": "GitLab",
+      "description": "Search for snippets in the configured projects",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "instanceUrl",
+      "type": "textfield",
+      "required": true,
+      "title": "GitLab Instance URL",
+      "description": "The URL of your GitLab instance (e.g., https://gitlab.com)",
+      "default": "https://gitlab.com"
+    },
+    {
+      "name": "apiKey",
+      "type": "password",
+      "required": true,
+      "title": "API Key",
+      "description": "Your GitLab Personal Access Token with api scope"
+    },
+    {
+      "name": "projectIds",
+      "type": "textfield",
+      "required": false,
+      "title": "Project IDs",
+      "description": "Comma-separated list of project IDs to search (leave empty to search all accessible projects)",
+      "placeholder": "123,456,789"
+    }
+  ],
+  "scripts": {
+    "build": "vici build",
+    "dev": "vici develop",
+    "format": "biome format --write src",
+    "lint": "vici lint"
+  },
+  "dependencies": {
+    "@vicinae/api": "^0.16.10"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.2",
+    "@biomejs/biome": "2.3.2"
+  }
+}
